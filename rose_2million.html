@@ -1,0 +1,576 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HAPPY NEW YEAR — A Rose</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{overflow:hidden;background:#020208;font-family:Georgia,serif}
+canvas{display:block}
+
+#intro{
+position:fixed;inset:0;z-index:5;
+display:flex;flex-direction:column;
+align-items:center;justify-content:center;
+background:radial-gradient(ellipse,#160d1c,#020208 75%);
+transition:opacity 2.5s;
+}
+#intro h1{
+color:#f3d4df;font-weight:normal;
+letter-spacing:9px;text-align:center;
+font-size:clamp(25px,5vw,58px);
+text-shadow:0 0 35px #bd527d;
+}
+#intro p{
+color:#bd91a6;letter-spacing:5px;
+font-size:11px;margin-top:25px
+}
+#intro button{
+margin-top:45px;padding:15px 35px;
+background:transparent;border:1px solid #bd7895;
+color:#f4dce5;letter-spacing:5px;cursor:pointer;
+}
+#intro button:hover{background:#8c365e}
+
+#caption{
+position:fixed;bottom:7%;width:100%;
+text-align:center;color:#e9bdcb;
+letter-spacing:10px;font-size:clamp(12px,2vw,19px);
+opacity:0;transition:opacity 4s;
+text-shadow:0 0 20px #d75c8c;
+}
+</style>
+</head>
+
+<body>
+
+<div id="intro">
+<h1>HAPPY NEW YEAR</h1>
+<p>ONE MILLION PARTICLES · ONE ROSE</p>
+<button id="start">CLICK TO BEGIN</button>
+</div>
+
+<div id="caption">HAPPY NEW YEAR</div>
+
+<script type="importmap">
+{
+  "imports":{
+    "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from "three";
+
+const COUNT = 1000000;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x020208);
+scene.fog = new THREE.FogExp2(0x020208,0.018);
+
+const camera = new THREE.PerspectiveCamera(
+  42,innerWidth/innerHeight,.1,100
+);
+camera.position.set(0,0,23);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias:true,
+  powerPreference:"high-performance"
+});
+
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+document.body.appendChild(renderer.domElement);
+
+// PARTICLE ARRAYS
+
+const positions = new Float32Array(COUNT*3);
+const targets = new Float32Array(COUNT*3);
+const colors = new Float32Array(COUNT*3);
+const seeds = new Float32Array(COUNT);
+const groups = new Float32Array(COUNT);
+
+let cursor = 0;
+
+const rand = (a,b)=>a+Math.random()*(b-a);
+
+// ADD PARTICLE
+
+function addPoint(x,y,z,color,group){
+
+  if(cursor>=COUNT)return;
+
+  const i=cursor++;
+  const j=i*3;
+
+  targets[j]=x;
+  targets[j+1]=y;
+  targets[j+2]=z;
+
+  const angle=Math.random()*Math.PI*2;
+  const radius=rand(5,15);
+
+  positions[j]=Math.cos(angle)*radius;
+  positions[j+1]=Math.sin(angle)*radius;
+  positions[j+2]=rand(-7,7);
+
+  const c=new THREE.Color(color);
+  const variation=rand(.85,1.12);
+
+  colors[j]=Math.min(1,c.r*variation);
+  colors[j+1]=Math.min(1,c.g*variation);
+  colors[j+2]=Math.min(1,c.b*variation);
+
+  seeds[i]=Math.random()*Math.PI*2;
+  groups[i]=group;
+}
+
+// ROSE COLORS
+
+const petalColors=[
+  0x8d214c,
+  0xb52f5d,
+  0xd84b75,
+  0xef7897,
+  0xf6a4b4
+];
+
+// NATURAL PETAL GEOMETRY
+
+function petalLayer(layer,amount){
+
+  const petalCount=[5,6,7,8,9][layer];
+
+  const length=[0.85,1.05,1.30,1.55,1.75][layer];
+  const width=[0.30,0.40,0.53,0.66,0.75][layer];
+
+  const baseRadius=0.12+layer*0.13;
+
+  for(let n=0;n<amount;n++){
+
+    const petal=Math.floor(Math.random()*petalCount);
+
+    const t=Math.pow(Math.random(),0.72);
+    const s=rand(-1,1);
+
+    // Organic petal outline
+    const petalWidth=
+      width*Math.pow(Math.sin(Math.PI*t),0.72);
+
+    const radial=baseRadius+length*t;
+
+    // Each layer overlaps the previous one
+    const angle=
+      petal*(Math.PI*2/petalCount)
+      +layer*0.34
+      +0.09*Math.sin(t*Math.PI);
+
+    const sideways=s*petalWidth;
+
+    // Curved petal surface
+    const x=
+      Math.cos(angle)*radial
+      -Math.sin(angle)*sideways;
+
+    const y=
+      Math.sin(angle)*radial
+      +Math.cos(angle)*sideways;
+
+    // Cup-like curvature
+    const z=
+      layer*0.045
+      +0.23*t
+      +0.34*s*s*Math.sin(Math.PI*t)
+      -0.10*t*t;
+
+    // Slightly irregular outer edge
+    const edge=
+      1+0.055*Math.sin(t*17+petal*2.3);
+
+    addPoint(
+      x*edge+rand(-.012,.012),
+      y*edge+rand(-.012,.012),
+      z+rand(-.018,.018),
+      petalColors[layer],
+      0.12+layer*.17+t*.12
+    );
+  }
+}
+
+// FIVE OVERLAPPING PETAL LAYERS
+
+const layerCounts=[
+  162000,
+  162000,
+  162000,
+  162000,
+  162000
+];
+
+for(let i=0;i<5;i++){
+  petalLayer(i,layerCounts[i]);
+}
+
+// SPIRAL ROSE CENTER
+
+for(let i=0;i<70000;i++){
+
+  const t=Math.random();
+  const a=t*Math.PI*18;
+  const r=.06+t*.58;
+
+  addPoint(
+    Math.cos(a)*r,
+    Math.sin(a)*r,
+    .35+t*.15,
+    i%3===0?0xffc3a8:0xf5a0a9,
+    .05+t*.08
+  );
+}
+
+// STEM
+
+for(let i=0;i<60000;i++){
+
+  const t=Math.random();
+
+  addPoint(
+    -.15+.13*Math.sin(t*4.2)+rand(-.045,.045),
+    -1.5-t*4.2,
+    rand(-.08,.08),
+    Math.random()>.5?0x286c45:0x43885a,
+    .87+t*.1
+  );
+}
+
+// LEAVES
+
+function leaf(side,count){
+
+  for(let i=0;i<count;i++){
+
+    const t=Math.random();
+    const a=rand(-1,1);
+
+    const w=Math.sin(t*Math.PI)*.48;
+
+    addPoint(
+      -.1+side*t*1.9+a*w*.5,
+      -3.3-t+Math.abs(a)*w*.25,
+      a*.18,
+      Math.random()>.5?0x357b4d:0x65a76a,
+      .82+t*.12
+    );
+  }
+}
+
+leaf(-1,30000);
+leaf(1,30000);
+
+// PARTICLE GEOMETRY
+
+const geometry=new THREE.BufferGeometry();
+
+geometry.setAttribute(
+  "position",
+  new THREE.BufferAttribute(positions,3)
+);
+
+geometry.setAttribute(
+  "aTarget",
+  new THREE.BufferAttribute(targets,3)
+);
+
+geometry.setAttribute(
+  "aColor",
+  new THREE.BufferAttribute(colors,3)
+);
+
+geometry.setAttribute(
+  "aSeed",
+  new THREE.BufferAttribute(seeds,1)
+);
+
+geometry.setAttribute(
+  "aGroup",
+  new THREE.BufferAttribute(groups,1)
+);
+
+// PARTICLE SHADER
+
+const material=new THREE.ShaderMaterial({
+
+  transparent:true,
+  depthWrite:false,
+  blending:THREE.AdditiveBlending,
+
+  uniforms:{
+    uTime:{value:0},
+    uProgress:{value:0},
+    uPixelRatio:{value:renderer.getPixelRatio()}
+  },
+
+  vertexShader:`
+
+  uniform float uTime;
+  uniform float uProgress;
+  uniform float uPixelRatio;
+
+  attribute vec3 aTarget;
+  attribute vec3 aColor;
+  attribute float aSeed;
+  attribute float aGroup;
+
+  varying vec3 vColor;
+  varying float vAlpha;
+
+  void main(){
+
+    float p=uProgress;
+
+    float localProgress=
+      clamp((p-aGroup*.55)/.65,0.0,1.0);
+
+    localProgress=smoothstep(
+      0.0,1.0,localProgress
+    );
+
+    float swirl=(1.0-localProgress)*2.8;
+    float angle=aSeed+uTime*.22;
+
+    vec3 start=position;
+
+    start.x+=cos(angle)*swirl;
+    start.y+=sin(angle)*swirl;
+
+    vec3 finalPosition=
+      mix(start,aTarget,localProgress);
+
+    float shimmer=
+      sin(uTime*2.0+aSeed)*.025;
+
+    finalPosition+=vec3(shimmer,shimmer,0.0);
+
+    vColor=aColor;
+
+    vAlpha=
+      (.55+.45*localProgress)*
+      (.88+.12*sin(uTime*1.7+aSeed));
+
+    vec4 mv=
+      modelViewMatrix*vec4(finalPosition,1.0);
+
+    gl_Position=projectionMatrix*mv;
+
+    float perspective=
+      23.0/max(1.0,-mv.z);
+
+    gl_PointSize=clamp(
+      1.3*uPixelRatio*perspective,
+      .7,2.0
+    );
+  }
+
+  `,
+
+  fragmentShader:`
+
+  varying vec3 vColor;
+  varying float vAlpha;
+
+  void main(){
+
+    vec2 uv=gl_PointCoord-vec2(.5);
+    float d=length(uv);
+
+    if(d>.5)discard;
+
+    float glow=
+      1.0-smoothstep(.12,.5,d);
+
+    gl_FragColor=
+      vec4(vColor,glow*vAlpha*.72);
+  }
+
+  `
+});
+
+const rose=new THREE.Points(geometry,material);
+scene.add(rose);
+
+// BACKGROUND STARS
+
+const starPositions=[];
+
+for(let i=0;i<1400;i++){
+
+  starPositions.push(
+    rand(-20,20),
+    rand(-12,12),
+    rand(-10,-4)
+  );
+}
+
+const starGeo=new THREE.BufferGeometry();
+
+starGeo.setAttribute(
+  "position",
+  new THREE.Float32BufferAttribute(starPositions,3)
+);
+
+const starMat=new THREE.PointsMaterial({
+  color:0xc49ab9,
+  size:.025,
+  transparent:true,
+  opacity:.65
+});
+
+const stars=new THREE.Points(starGeo,starMat);
+scene.add(stars);
+
+// FLOATING DUST
+
+const dustPos=[];
+
+for(let i=0;i<900;i++){
+
+  dustPos.push(
+    rand(-13,13),
+    rand(-8,8),
+    rand(-3,3)
+  );
+}
+
+const dustGeo=new THREE.BufferGeometry();
+
+dustGeo.setAttribute(
+  "position",
+  new THREE.Float32BufferAttribute(dustPos,3)
+);
+
+const dustMat=new THREE.PointsMaterial({
+  color:0xd99ab5,
+  size:.045,
+  transparent:true,
+  opacity:.4
+});
+
+const dust=new THREE.Points(dustGeo,dustMat);
+scene.add(dust);
+
+// ANIMATION
+
+let started=false;
+let startTime=0;
+
+const clock=new THREE.Clock();
+
+function animate(){
+
+  requestAnimationFrame(animate);
+
+  const time=clock.getElapsedTime();
+
+  material.uniforms.uTime.value=time;
+
+  if(started){
+
+    const elapsed=time-startTime;
+
+    const progress=
+      THREE.MathUtils.clamp(elapsed/22,0,1);
+
+    material.uniforms.uProgress.value=progress;
+
+    // CAMERA APPROACH
+
+    const approach=
+      THREE.MathUtils.smoothstep(elapsed,0,15);
+
+    camera.position.z=23-5*approach;
+    camera.position.y=-.3*approach;
+
+    camera.lookAt(0,0,0);
+
+    // ROTATION
+
+    const entrance=
+      1-THREE.MathUtils.smoothstep(elapsed,13,22);
+
+    rose.rotation.y=
+      Math.sin(time*.2)*.12+
+      elapsed*.11*entrance;
+
+    rose.rotation.z=
+      Math.sin(time*.13)*.025;
+
+    // BREATHING
+
+    rose.scale.setScalar(
+      1+Math.sin(time*.7)*.018
+    );
+
+    if(progress>=1){
+
+      document.getElementById("caption")
+        .style.opacity="1";
+    }
+
+  }else{
+
+    rose.rotation.y=Math.sin(time*.12)*.08;
+  }
+
+  stars.rotation.z=time*.002;
+  dust.rotation.z=-time*.008;
+
+  renderer.render(scene,camera);
+}
+
+animate();
+
+// START BUTTON
+
+document.getElementById("start")
+.addEventListener("click",()=>{
+
+  if(started)return;
+
+  started=true;
+
+  startTime=clock.getElapsedTime();
+
+  const intro=document.getElementById("intro");
+
+  intro.style.opacity="0";
+
+  setTimeout(()=>{
+    intro.style.display="none";
+  },2600);
+
+});
+
+// RESIZE
+
+window.addEventListener("resize",()=>{
+
+  camera.aspect=innerWidth/innerHeight;
+
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(innerWidth,innerHeight);
+
+  material.uniforms.uPixelRatio.value=
+    renderer.getPixelRatio();
+
+});
+
+</script>
+</body>
+</html>
